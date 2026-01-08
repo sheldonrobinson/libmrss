@@ -1,0 +1,74 @@
+cmake_minimum_required(VERSION 3.6)
+
+project(mrss VERSION 0.19.4)
+
+option(LIBMRSS_ENABLE_SHARED_LIB "Build as shared library" ON)
+
+
+#
+# Check if locale.h exists
+#
+check_include_file(locale.h HAVE_LOCALE_H)
+
+if(HAVE_LOCALE_H)
+# Step 2: Check if newlocale() exists in locale.h
+set(CMAKE_REQUIRED_INCLUDES "locale.h")
+check_symbol_exists(newlocale "locale.h" USE_GENERIC_LOCALE)
+check_symbol_exists(newlocale "locale.h" USE_LOCALE)
+endif()
+
+
+set(VERSION ${mrss_VERSION})
+set(LIBMRSS_VERSION_STRING ${mrss_VERSION})
+set(LIBMRSS_MAJOR_VERSION ${mrss_VERSION_MAJOR})
+set(LIBMRSS_MINOR_VERSION ${mrss_VERSION_MINOR})
+set(LIBMRSS_MICRO_VERSION ${mrss_VERSION_PATCH})
+
+
+# Generate mrss.h from mrss.h.in
+configure_file(
+    ${mrss_SOURCE_DIR}/mrss.h.in
+    ${mrss_BINARY_DIR}/mrss.h
+)
+
+file(GLOB SRCS "*.c")
+
+set(LIBMRSS_PUBLIC_HDRS ${mrss_BINARY_DIR}/mrss.h)
+set(LIBMRSS_PUBLIC_HDRS mrss_internal.h)
+
+
+#Generate the shared library from the library sources
+if(LIBMRSS_ENABLE_SHARED_LIB)
+add_library(mrss SHARED ${SRCS})
+else()
+add_library(mrss STATIC ${SRCS})
+endif()
+
+add_library(libmrss::mrss ALIAS mrss)
+
+target_compile_definitions(mrss PRIVATE HAVE_CONFIG_H)
+
+target_include_directories(
+        mrss
+        PUBLIC $<BUILD_INTERFACE:${mrss_BINARY_DIR}>
+               $<BUILD_INTERFACE:${mrss_SOURCE_DIR}>
+               $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+
+target_link_libraries(mrss PRIVATE CURL::libcurl libnxml::nxml)
+
+set_target_properties(mrss
+        PROPERTIES EXPORT_NAME mrss
+                   OUTPUT_NAME mrss
+				   PUBLIC_HEADER ${mrss_BINARY_DIR}/mrss.h)
+				   
+install(TARGETS mrss
+            EXPORT mrss-targets
+            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+			PUBLIC_HEADER DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+
+install(EXPORT mrss-targets
+    FILE mrss-targets.cmake
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/mrss
+)
